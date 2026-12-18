@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "Please cite the research article below when using PhysRes."
+type: software
+title: PhysRes
+authors:
+  - family-names: Caremel
+    given-names: Cedric
+    orcid: https://orcid.org/0000-0002-3547-7285
+repository-code: https://github.com/cdrccrml/PhysRes
+preferred-citation:
+  type: article
+  title: Hysteretic reservoir
+  authors:
+    - family-names: Caremel
+      given-names: Cedric
+      orcid: https://orcid.org/0000-0002-3547-7285
+    - family-names: Kawahara
+      given-names: Yoshihiro
+      orcid: https://orcid.org/0000-0002-0310-2577
+    - family-names: Nakajima
+      given-names: Kohei
+      orcid: https://orcid.org/0000-0001-5589-4054
+  journal: Physical Review Applied
+  volume: 22
+  issue: 6
+  start: "064045"
+  year: 2024
+  month: 12
+  doi: 10.1103/PhysRevApplied.22.064045

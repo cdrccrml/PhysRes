@@ -1,0 +1,13 @@
+{
+  "seeds": [42, 43, 44, 45, 46],
+  "units": 100, "washout": 100, "samples": 4000,
+  "train_ratio": 0.7, "ridge": 0.000001,
+  "lambda_sweep": [0, 1, 2, 5, 10, 20, 50],
+  "physres": {"x0": 0.1, "lamda": 1, "alpha": 1, "tau": 1},
+  "esn": {"lr": 0.3, "sr": 0.9, "input_scaling": 0.1},
+  "control_bias": 0.1,
+  "narma": {"2": [0.4, 0.4, 0.6, 0.1], "10": [0.3, 0.05, 1.5, 0.1], "20": [0.3, 0.01, 1.5, 0.1]},
+  "nonlinear_memory": {"max_delay": 15, "nu": [0.1, 0.3, 1.0, 3.0, 10.0]},
+  "ranks": {"streams": 128, "length": 120, "noise_fraction": 0.01, "threshold": 0.001},
+  "memory_delay": 30, "ipc_delay": 5, "ipc_degree": 3
+}
