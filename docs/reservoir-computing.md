@@ -65,9 +65,9 @@ is shown below using column vectors.
 
 $$
 \mathbf{x}_t =
-S_\lambda\!\left[
-\sigma_\alpha\!\left(
-\mathcal{N}\!\left(
+S_\lambda\left[
+\sigma_\alpha\left(
+\mathcal{N}\left(
 W_{\mathrm{in}}^{\mathsf T}\mathbf{u}_t + \mathbf{x}_{t-\tau}
 \right)\right)\right].
 $$
