@@ -1,67 +1,80 @@
-# Reservoir computing, physical reservoirs and PhysRes
+# Reservoir Computing, Physical Reservoirs, and PhysRes
 
-## What is reservoir computing?
+<a name="what-is-reservoir-computing"></a>
 
-A temperature reading of 20 °C alone cannot tell you whether a room is
-warming or cooling. A model that remembers earlier readings can distinguish
-the two. The [PhysRes example](../README.md#recall-the-previous-input)
-tests a simple form of this ability by reconstructing the previous input.
+## Reservoir Computing
 
-**Reservoir computing (RC)** uses a dynamical system to transform an input
-sequence into a sequence of **reservoir states**. A reservoir typically maps
-a few input signals into many nonlinear features. Each feature can respond
-differently to the current input and its recent history. A weighted sum of
-these features can therefore express a nonlinear function of past inputs.
+A single temperature measurement of 20 °C does not indicate whether a room
+is warming or cooling. A model with access to previous measurements can
+distinguish between these two cases. The [PhysRes example](../README.md#recall-the-previous-input)
+illustrates this form of temporal memory by reconstructing the previous input.
 
-In the usual training procedure, the reservoir stays fixed. Only the
-**readout** that maps states to targets is trained. For a linear readout,
-this reduces training to a regression problem and avoids backpropagation
-through time. Computing and storing the states can still be costly.
+**Reservoir computing (RC)** is a computational framework in which a
+dynamical system transforms sequential inputs into a sequence of
+**reservoir states**. A reservoir typically projects low-dimensional inputs
+into a higher-dimensional space of nonlinear features. The resulting states
+depend on both the current input and its history, enabling a linear
+combination of these features to approximate nonlinear functions of input
+sequences.
 
-## What makes a reservoir physical?
+In the conventional training procedure, the reservoir remains fixed, and
+only the **readout** that maps the states to the targets is trained. For a
+linear readout, training reduces to a regression problem, avoiding
+backpropagation through time. Computing and storing the reservoir states
+can nevertheless be computationally costly.
 
-In **physical reservoir computing (PRC)**, a physical process transforms the
-inputs. An experimenter encodes inputs as stimuli, measures the system's
-response and fits a readout to those measurements. The readout can run on a
-digital computer. [Tanaka et al. (2019)](https://doi.org/10.1016/j.neunet.2019.03.005)
+<a name="what-makes-a-reservoir-physical"></a>
+
+## Physical Reservoir Computing
+
+**Physical reservoir computing (PRC)** exploits the intrinsic dynamics of
+physical systems to perform the reservoir transformation. Inputs are encoded
+as physical stimuli, and the resulting system responses are measured and
+used to train a readout. The readout can be implemented digitally.
+[Tanaka et al. (2019)](https://doi.org/10.1016/j.neunet.2019.03.005)
 review examples including mechanical and optical systems.
 
 [Caremel, Kawahara and Nakajima (2024)](https://doi.org/10.1103/PhysRevApplied.22.064045)
-demonstrated a **physical hysteretic reservoir** using a coil transformer.
-The experiment exploited magnetic hysteresis in the transformer's core.
-PhysRes implements the numerical model from that study, so researchers can
-explore its dynamics without building the hardware.
+demonstrated a **physical hysteretic reservoir** using a coil transformer,
+exploiting magnetic hysteresis in the transformer's core. PhysRes implements
+the numerical model from that study, enabling the investigation of its
+dynamics without requiring the physical hardware.
 
-## How can hysteresis provide memory?
+<a name="how-can-hysteresis-provide-memory"></a>
 
-A system exhibits **hysteresis** when its response to a given input depends
-on the path taken to reach it. An actuator, for example, can have different
-lengths at the same temperature during heating and cooling. A readout can
-use that difference to infer which path the actuator followed.
+## Hysteresis and Temporal Memory
 
-Hysteresis alone does not guarantee useful memory. For many temporal tasks,
-two questions matter.
+**Hysteresis** describes a path-dependent response in which the state of a
+system depends on its input history. An actuator, for example, may exhibit
+different lengths at the same temperature during heating and cooling.
+A readout can exploit this difference to infer the preceding thermal history.
 
-- **Fading memory.** If two input histories agree on recent samples, how
-  strongly can differences in their distant past still affect the output?
-  With fading memory, the influence of older differences diminishes.
-- **Echo state property.** Does the driving input history determine the
-  reservoir state uniquely? A practical check is to start from different
-  states, drive both runs with the same sequence and watch whether their
-  states converge. A single successful check cannot prove this property
-  for every input.
+Hysteresis alone does not guarantee effective temporal memory. Two properties
+are particularly relevant to temporal processing.
 
-The useful memory timescale depends on the task, sampling interval and noise.
-A system that forgets within one sample will struggle to recover an input
-from ten samples ago.
+- **Fading memory.** When two input histories agree over a recent interval,
+  the influence of differences in their earlier inputs on the output
+  diminishes as those differences recede into the past.
+- **Echo state property.** For a given driving input sequence, the influence
+  of the initial reservoir state vanishes asymptotically. An empirical
+  assessment consists of initializing the reservoir in different states,
+  applying the same input sequence, and examining state convergence.
+  A successful assessment for one sequence does not establish this property
+  for all admissible inputs.
 
-## How does PhysRes implement the idea?
+The effective memory timescale depends on the task, sampling interval and
+noise. A reservoir with a short memory timescale may exhibit limited
+capacity to reconstruct inputs from earlier time steps.
+
+<a name="how-does-physres-implement-the-idea"></a>
+
+## PhysRes: Model Formulation
 
 In [`prc/model.py`](../prc/model.py), each row of the input array represents
-one time step. With the usual initialization (`X=None`), PhysRes fills the
-first `tau` state rows with `x0`. The first `tau` input rows do not undergo
-the reservoir transformation. For $t \geq \tau$, the default `minmax` update
-is shown below using column vectors.
+one time step. With the default initialization (`X=None`), the first
+`tau` state rows are initialized to `x0`. The first `tau` input rows do not
+undergo the reservoir transformation. For $t \geq \tau$, the default
+`minmax` update is expressed in column-vector notation as
 
 $$
 \mathbf{x}_t =
@@ -86,21 +99,24 @@ $$
 \sigma_\alpha(z) = \frac{1}{1+e^{-\alpha z}}.
 $$
 
-**The shift acts across coordinates. The delay acts across time.** With
-`lamda=1`, four activations `[a, b, c, d]` become `[0, a, b, c]`. With
-`tau=2`, the model feeds that shifted state from step 5 into step 7.
-Step 6 uses the state from step 4. Setting `lamda=0` removes the shift
-while retaining feedback. Larger shifts also discard more coordinates.
+**The shift operates across state coordinates, whereas the delay operates
+across time steps.** With `lamda=1`, four activations `[a, b, c, d]` become
+`[0, a, b, c]`. With `tau=2`, the shifted state at step 5 enters the update
+at step 7. Step 6 uses the state at step 4. Setting `lamda=0` removes the
+shift while retaining feedback. Larger shifts also discard more coordinates.
 
 In the alternative `sinewave` mode, the model adds a fixed sinusoidal
 vector to the projected input and delayed state in place of min–max scaling.
 
-### How is the readout trained?
+<a name="how-is-the-readout-trained"></a>
 
-Stacking samples as rows gives the training states $X_{\mathrm{train}}$
-and targets $Y_{\mathrm{train}}$. PhysRes fits the readout with the
-Moore–Penrose pseudoinverse (denoted by $+$). For one state written as
-a column, the output is
+### Readout Training
+
+Arranging samples as rows yields the training state matrix
+$X_{\mathrm{train}}$ and target matrix $Y_{\mathrm{train}}$. PhysRes
+determines the readout weights using the Moore–Penrose pseudoinverse
+(denoted by $+$). For a state represented as a column vector, the
+prediction is given by
 
 $$
 W_{\mathrm{out}} = X_{\mathrm{train}}^{+}Y_{\mathrm{train}},
@@ -110,34 +126,43 @@ $$
 
 The equivalent batch operation in Python is `X_test @ Wout`.
 
-## How does this compare with an echo state network?
+<a name="how-does-this-compare-with-an-echo-state-network"></a>
 
-A conventional echo state network (ESN) mixes the previous state through a
-fixed recurrent weight matrix. **PhysRes needs no explicit recurrent weight
-matrix.** It feeds a delayed state directly into the update and uses nonlinear
-activation and a coordinate shift to produce history-dependent responses.
-The input projection and trained readout still use weights.
+## Relation to Echo State Networks
 
-This architecture lets researchers study how a material's own hysteresis
-could supply memory and nonlinearity. When comparing reservoirs, use the
-same inputs, chronological splits, washout periods and readout procedures.
+A conventional echo state network (ESN) combines the previous state
+coordinates through a fixed recurrent weight matrix. **PhysRes does not
+require an explicit recurrent weight matrix.** Instead, it incorporates the
+delayed state directly into the update and uses nonlinear activation and
+a coordinate shift to produce history-dependent responses. The input
+projection and trained readout retain their respective weight matrices.
 
-## Applications and limits
+This architecture enables the investigation of how intrinsic material
+hysteresis can provide temporal memory and nonlinearity. Comparisons between
+reservoir architectures should use consistent inputs, chronological splits,
+washout periods and readout procedures.
+
+<a name="applications-and-limits"></a>
+
+## Applications and Limitations
 
 - **Time-series prediction.** The original [NARMA10 script](../examples/NARMA10.py)
-  fits the readout on all training rows. It skips the first 100 test samples
-  when scoring prediction error. The separate training and test runs also
-  omit the first 100 samples of each segment when reporting errors.
-- **Image classification.** In [MNIST](../examples/MNIST.py), each row is an
-  image. The model starts a new sequence for testing, but successive images
-  within each sequence share state. Reordering images can change predictions.
-- **Sequence boundaries.** For independent sequences, reset the reservoir
-  and reuse the same input weights. For one continuous sequence, preserve
-  state across the split and fit the readout only on training rows.
+  fits the readout on all training rows. The first 100 test samples are
+  excluded from the prediction error calculation. The separate training and
+  test runs also omit the first 100 samples of each segment when reporting errors.
+- **Image classification.** In [MNIST](../examples/MNIST.py), each row
+  corresponds to an image. A new sequence is initialized for testing, but
+  successive images within each sequence share the reservoir state.
+  Consequently, predictions may depend on image ordering.
+- **Sequence boundaries.** For independent sequences, the reservoir should
+  be reset while retaining the same input weights. For a continuous
+  sequence, the state should be preserved across the split, and the readout
+  should be trained exclusively on the training rows.
 - **Numerical stability.** The original [min–max normalization](../scripts/utils.py)
-  divides by the coordinate range without guarding against zero. A constant
-  vector can produce nonfinite states. Check the state matrix before fitting.
+  divides by the coordinate range without guarding against zero.
+  Constant vectors may therefore produce nonfinite states. The state matrix
+  should be checked for nonfinite values before readout training.
 - **Hardware.** [Caremel et al. (2022)](https://doi.org/10.20965/jrm.2022.p0413)
-  studied an ESN for soft actuator control. That application is separate
-  from the coil-transformer demonstration. Performance on a particular
-  device requires measurements on that device.
+  studied an ESN for soft actuator control. This application is separate
+  from the coil-transformer demonstration. Performance on a specific device
+  requires experimental measurements on that device.
