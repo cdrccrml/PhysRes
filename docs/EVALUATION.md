@@ -1,7 +1,8 @@
 # Comparing PhysRes with ReservoirPy through RCbench
 
 Run from the PhysRes source root using a fresh Python 3.9 environment.
-The reference run used Python 3.9.25 and PhysRes commit
+Use this fork for the benchmark scripts. The reference runs used Python
+3.9.25 and the original PhysRes model from commit
 `15018e9af17d3b7f4953edb169cc82760a2e8831`.
 Keep RCbench in a separate checkout.
 
@@ -20,7 +21,8 @@ RCbench 1.0.10 (MIT) stays external. The comparison overwrites scores.csv,
 summary.csv and predictions.csv in `benchmarks/run/`. Plotting uses those saved data to generate PNG
 and PDF files there. The [reference scores](../benchmarks/reference/scores.csv)
 and [summary](../benchmarks/reference/summary.csv) stay unchanged.
-All nine tests passed. The four-way run took 6.90 s including imports.
+All 12 tests passed. For the separate 100- and 1,000-feature comparison,
+see [NARMA10 size and readout](#narma10-size-and-readout).
 
 ## Protocol
 
@@ -95,6 +97,80 @@ is exploratory. No configuration was chosen for deployment.
 
 These results concern synthetic inputs. They do not establish superiority
 on IROS coordinate reconstruction or isolate hysteresis as the cause.
+
+## NARMA10 size and readout
+
+After the setup above, run the [paired controls](../physres_rcbench/narma10.py)
+from the source root. The first command reproduces the unmodified example.
+The second writes new scores and summaries under `benchmarks/run/narma10/`.
+
+```sh
+python -B -m examples.NARMA10
+python -B -m physres_rcbench.narma10
+```
+
+[README tables](../README.md#narma10-size-and-readout) ·
+[Reference scores](../benchmarks/reference/narma10/scores.csv) ·
+[Reference summary](../benchmarks/reference/narma10/summary.csv)
+
+### Paired comparisons
+
+For each seed (42–46), run PhysRes, ReservoirPy ESN, ESN with bias 0.1
+and a delay line at both sizes. N counts state columns, including the
+current sample for the delay line. Equal column counts do not guarantee
+equal rank or computation. Use the model settings in
+[comparison.json](../benchmarks/comparison.json) and carry state across
+each split. The [adapter](../physres_rcbench/adapter.py) calls the original
+`PhysRes.Run` with λ = α = τ = 1 and x0 = 0.1. For seed 42, all 10 million
+state entries and the continuous test predictions matched the original
+example exactly with the same inputs, weights and readout.
+
+Both readouts fit only training rows and retain every column. Ridge uses
+an intercept and penalty 10⁻⁶. The original readout uses
+`np.linalg.pinv(X_train, rcond=1e-15) @ y_train` without an added intercept.
+Changing readout changes both regularization and intercept handling.
+NRMSE is test RMSE divided by the population standard deviation of the
+scored targets. Each summary reports the mean and sample SD of five
+per-seed errors. The same seeds recur across settings.
+
+### How the targets differ
+
+Both recurrences use coefficients (0.3, 0.05, 1.5, 0.1). For the same
+output index `t`, their input products and ten-term sums differ.
+
+| Target | Input product | Sum of prior outputs |
+|---|---|---|
+| [Original](../examples/NARMA10.py#L39-L40) and no-wrap control | `u[t-1] * u[t-10]` | `sum(y[t-10:t])` |
+| [RCbench](https://github.com/nanotechdave/RCbench/blob/fc2046d395c0a0b6e5687c25a8c25f304391b810/rcbench/tasks/narma.py#L60-L68) | `u[t-1] * u[t-11]` | `sum(y[t-11:t-1])` |
+
+- **RCbench.** Prepend 900 independent uniform [0, 0.5] draws from
+  `default_rng([seed, 10])` to the main comparison's 4,100 inputs. Discard
+  the first 1,000 states for all models. This fills the delay line before
+  fitting and preserves the same 4,000 task inputs, scaling bounds and
+  2,800/1,200 split. RCbench initializes the first nine targets from the
+  inputs, leaves the next two zero and starts the recurrence at index 11.
+  Its evaluator fits Ridge and scores the test segment. The pseudoinverse
+  comparison reuses its targets and split.
+- **No wrap.** As in the continuous example, draw 10,000 inputs over
+  [0, 0.45] and then the PhysRes projection using the same seeded
+  RandomState. The smaller projection uses the first 100 weights.
+  Keep the original startup sums, which are empty for t = 1 through 9.
+  Set the unavailable delayed input to zero at those steps. Start all
+  models at the beginning of the sequence, with zero padding for missing
+  delay-line history. Fit on rows 0–6,999 and score rows 7,100–9,999.
+- **Historical.** For PhysRes only, restore Python's negative indexing
+  in the first nine target updates. This exposes the training targets to
+  the final nine test inputs. Use these scores only for reproduction.
+  Across all five seeds the historical and no-wrap test targets were
+  identical. Their training targets differed.
+
+At 1,000 features, the RCbench ESN training matrices had singular-value
+ratios (largest to smallest) of roughly 5 × 10¹¹ to 5 × 10¹². A separate
+least-squares check with SciPy's `gelsd` at the same cutoff also gave
+NRMSE above 1 for both ESNs on all five seeds. The last digits can vary
+across solvers. Read the results as comparisons of these specific
+configurations. The two target protocols change several factors at once,
+so their score difference cannot isolate the effect of lag indexing.
 
 ## PhysRes shift sweep
 

@@ -136,12 +136,17 @@ weights, so their difference cannot be attributed to the reset alone.
 | NARMA10, separate sequences | Test | NRMSE 0.061596 |
 | MNIST, subset only | First 200 training and 100 test images | 64/100 correct |
 
+For the first nine target updates, the original NARMA10 script reads inputs
+from the test period through negative indexing. The scores above reproduce
+that script. The [NARMA10 controls](#narma10-size-and-readout) below include
+a comparison that removes this dependence.
+
 The MNIST subset checked that the script runs. Full-dataset accuracy was
 not evaluated in this run.
 
 ### Automated checks
 
-**9 of 9 tests passed.** After [installing the benchmark dependencies](docs/EVALUATION.md),
+**12 of 12 tests passed.** After [installing the benchmark dependencies](docs/EVALUATION.md),
 run `python -B -m unittest discover -s tests -v` from the repository root.
 
 <details>
@@ -158,8 +163,11 @@ run `python -B -m unittest discover -s tests -v` from the repository root.
 | `test_fixed_weights_and_resets` | Repeated sequences give identical endpoints | Pass |
 | `test_nonlinear_targets_and_capacity` | Delayed targets and capacity computed from NMSE | Pass |
 | `test_thresholds_and_identical_replicates` | Matched rank thresholds and identical noisy-stream controls with noise set to zero | Pass |
+| `test_target_history` | Historical indexing and independence of training targets from later inputs in the control | Pass |
+| `test_paired_history` | Shared task inputs, full delay lines and RCbench training targets with the test suffix removed | Pass |
+| `test_readout_split` | Both readouts against independent solvers with the same scoring window | Pass |
 
-The NARMA2 check uses a single seed and 1,000 units. The comparison below
+The NARMA2 check uses a single seed and 1,000 units. The main comparison
 uses five seeds and 100 units. Scikit-learn emitted a warning while scoring
 near-constant features. All features were retained and reported scores were finite.
 
@@ -170,9 +178,10 @@ near-constant features. All features were retained and reported scores were fini
 ## Optional RCbench evaluation
 
 We compared PhysRes with two ReservoirPy echo state networks (ESNs) and a
-delay line on synthetic inputs. Each model used 100 features, the same input
-sequences and the same RCbench ridge readout. After 100 washout samples, we
-used 2,800 samples for training and the next 1,200 for testing.
+delay line on synthetic inputs. In the main comparison each model used
+100 features, the same input sequences and the same RCbench ridge readout.
+After 100 washout samples, we used 2,800 samples for training and the
+next 1,200 for testing.
 
 Values are **mean ± sample standard deviation** across five paired seeds.
 
@@ -189,6 +198,7 @@ dependencies.
 **↓ Lower is better.** A smaller normalized root mean squared error (NRMSE)
 means predictions are closer to the target. The RCbench
 NARMA10 protocol differs from the original 1,000-node PhysRes example.
+The [size and readout comparison](#narma10-size-and-readout) examines this difference.
 
 | Task | PhysRes | ESN | ESN + bias | Delay line |
 |---|---:|---:|---:|---:|
@@ -197,6 +207,64 @@ NARMA10 protocol differs from the original 1,000-node PhysRes example.
 | NARMA20 ↓ | 0.7705 ± 0.0135 | 0.6656 ± 0.0122 | 0.6702 ± 0.0108 | **0.3878 ± 0.0112** |
 | Square wave ↓ | **0.0850 ± 0.0350** | 0.3106 ± 0.0018 | 0.3116 ± 0.0037 | 0.4333 ± 0.0000 |
 | Frequency doubling ↓ | 0.0075 ± 0.0020 | 1.0000 ± 0.0000 | **0.0017 ± 0.0006** | 1.0000 ± 0.0000 |
+
+### NARMA10 size and readout
+
+**Test NRMSE ↓** (lower is better). We compared 100 and 1,000 features
+(N) using the same inputs, split and readout for all four models in each
+row. For each model, both readouts used the same states. Ridge fits an
+intercept and penalizes the coefficients with a factor of 10⁻⁶. The
+pseudoinverse uses the original PhysRes readout without an intercept.
+
+**RCbench target.** We kept the 2,800 training and 1,200 test samples
+from the main comparison and extended the warmup from 100 to 1,000
+samples for every model to fill the longest delay line. This changes
+some ESN scores slightly. The delay line had the lowest mean error at
+100 features and PhysRes at 1,000 for both readouts.
+
+| N | Readout | PhysRes | ESN | ESN + bias | Delay line |
+|---:|---|---:|---:|---:|---:|
+| 100 | Ridge | 0.4268 ± 0.0533 | 0.5474 ± 0.0215 | 0.5512 ± 0.0220 | **0.3741 ± 0.0134** |
+| 100 | Pseudoinverse | 0.4055 ± 0.0439 | 0.4691 ± 0.0338 | 0.4766 ± 0.0389 | **0.4005 ± 0.0039** |
+| 1,000 | Ridge | **0.2993 ± 0.1126** | 0.5215 ± 0.0223 | 0.5104 ± 0.0282 | 0.4869 ± 0.0504 |
+| 1,000 | Pseudoinverse | **0.2145 ± 0.0231** | 3.9933 ± 0.5188 | 4.7607 ± 1.0638 | 0.4769 ± 0.0374 |
+
+The 1,000-unit ESN state matrices were ill-conditioned. Both ESNs had
+NRMSE above 1 with the pseudoinverse and below 1 with Ridge. These
+results depend on the readout and numerical precision.
+
+**Original target with no input wraparound.** We kept the original
+10,000-sample protocol and substituted zero for the nine unavailable
+past inputs. We trained on the first 7,000 samples and scored the last
+2,900. At 1,000 units with the pseudoinverse, PhysRes averaged 0.0697
+here and 0.2145 on RCbench. The two protocols use different target
+equations, input ranges and sample counts.
+
+| N | Readout | PhysRes | ESN | ESN + bias | Delay line |
+|---:|---|---:|---:|---:|---:|
+| 100 | Ridge | 0.3797 ± 0.0272 | 0.5700 ± 0.0138 | 0.5754 ± 0.0140 | **0.3744 ± 0.0034** |
+| 100 | Pseudoinverse | **0.3615 ± 0.0290** | 0.4858 ± 0.0118 | 0.4971 ± 0.0093 | 0.3775 ± 0.0053 |
+| 1,000 | Ridge | **0.1893 ± 0.0864** | 0.5423 ± 0.0072 | 0.5393 ± 0.0087 | 0.4011 ± 0.0022 |
+| 1,000 | Pseudoinverse | **0.0697 ± 0.0124** | 0.5195 ± 0.0202 | 0.5109 ± 0.0190 | 0.4044 ± 0.0022 |
+
+<details>
+<summary>Historical PhysRes reproduction and size controls</summary>
+
+These runs retain the original input wraparound. With seed 42, 1,000 units
+and the pseudoinverse, we reproduced the continuous example’s NRMSE of
+0.070794. Removing the wraparound gave 0.070935. The table shows the mean
+and sample SD across five seeds. Bold marks the lower error in each row.
+
+| N | Ridge ↓ | Pseudoinverse ↓ |
+|---:|---:|---:|
+| 100 | 0.3797 ± 0.0264 | **0.3612 ± 0.0275** |
+| 1,000 | 0.1891 ± 0.0861 | **0.0696 ± 0.0123** |
+
+</details>
+
+[Protocol and reproduction commands](docs/EVALUATION.md#narma10-size-and-readout)
+· [Per-seed scores](benchmarks/reference/narma10/scores.csv)
+· [Summary](benchmarks/reference/narma10/summary.csv)
 
 ### Linear memory capacity
 
