@@ -233,6 +233,36 @@ The 1,000-unit ESN state matrices were ill-conditioned. Both ESNs had
 NRMSE above 1 with the pseudoinverse and below 1 with Ridge. These
 results depend on the readout and numerical precision.
 
+<details>
+<summary>NARMA10 sensitivity to target initialization</summary>
+
+**Restart** reproduces the RCbench comparison above. The reservoir runs
+through 1,000 warmup samples before the target recurrence starts.
+**Continuous** starts the recurrence with the reservoir and discards the
+first 1,000 targets along with the warmup states. Both runs use the same
+states, 2,800 training rows and 1,200 test rows. The training targets
+differ at startup. The test targets were identical for all five seeds.
+
+**Test NRMSE ↓** (lower is better). Values are mean ± sample SD over
+seeds 42–46. Bold marks the lowest mean in each row.
+
+| N | Readout | Target | PhysRes | ESN | ESN + bias | Delay line |
+|---:|---|---|---:|---:|---:|---:|
+| 100 | Ridge | Restart | 0.4268 ± 0.0533 | 0.5474 ± 0.0215 | 0.5512 ± 0.0220 | **0.3741 ± 0.0134** |
+| 100 | Ridge | Continuous | 0.4260 ± 0.0525 | 0.5470 ± 0.0224 | 0.5508 ± 0.0227 | **0.3731 ± 0.0133** |
+| 100 | Pseudoinverse | Restart | 0.4055 ± 0.0439 | 0.4691 ± 0.0338 | 0.4766 ± 0.0389 | **0.4005 ± 0.0039** |
+| 100 | Pseudoinverse | Continuous | 0.4041 ± 0.0429 | 0.4635 ± 0.0297 | 0.4730 ± 0.0352 | **0.3994 ± 0.0050** |
+| 1,000 | Ridge | Restart | **0.2993 ± 0.1126** | 0.5215 ± 0.0223 | 0.5104 ± 0.0282 | 0.4869 ± 0.0504 |
+| 1,000 | Ridge | Continuous | **0.2951 ± 0.1136** | 0.5208 ± 0.0233 | 0.5095 ± 0.0284 | 0.4661 ± 0.0374 |
+| 1,000 | Pseudoinverse | Restart | **0.2145 ± 0.0231** | 3.9933 ± 0.5188 | 4.7607 ± 1.0638 | 0.4769 ± 0.0374 |
+| 1,000 | Pseudoinverse | Continuous | **0.1608 ± 0.0191** | 3.9035 ± 1.1937 | 4.0316 ± 1.0044 | 0.4617 ± 0.0341 |
+
+At 1,000 units with the pseudoinverse, continuous initialization reduced
+PhysRes mean NRMSE from 0.2145 to 0.1608. The lowest mean stayed with
+the delay line at 100 features and PhysRes at 1,000 for both readouts.
+
+</details>
+
 **Original target with no input wraparound.** We kept the original
 10,000-sample protocol and substituted zero for the nine unavailable
 past inputs. We trained on the first 7,000 samples and scored the last
